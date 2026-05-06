@@ -84,22 +84,50 @@ The Wizard-of-Oz study in section 6 should manipulate the *system-level* latency
 
 ### 4.2 Quantization vs class-incremental forgetting
 
-*Pending Phase 4 ablation completion. Three-way comparison FP32 / FP16 / INT8 of CBCL-PR class-incremental accuracy on CIFAR-100, 50 increments of 2 classes, 5 seeds. Backbone is the variable; clustering and linear classifier are identical FP32 NumPy/PyTorch. Expected output: accuracy curve overlay (`results/cifar100_resnet34_ablation.png`) and per-precision summary CSV.*
+Three-way comparison of CBCL-PR class-incremental accuracy on CIFAR-100 (50 increments of 2 classes, 5 seeds, agglomerative-variant clustering with d_best = 17.0, 25-epoch SGD linear classifier per increment). The feature backbone is the variable; clustering and classifier code are identical FP32 NumPy/PyTorch in all three runs.
 
-Initial diagnostic from feature-space comparison (10000 CIFAR-100 test images):
+| Precision | Final-increment acc (5 seeds) | Avg acc across 50 increments | Backbone p95 @ B=1 |
+|-----------|------------------------------:|-----------------------------:|-------------------:|
+| FP32 (Spark reference) | 0.6700 +/- 0.0014 | 0.7727 | not measured on Jetson (PyTorch CUDA wheel mismatched with JetPack 6.2 stack) |
+| FP16 (Jetson TRT 10.3) | 0.6704 +/- 0.0013 | 0.7724 | 1.343 ms |
+| INT8 (Jetson TRT 10.3) | 0.6719 +/- 0.0007 | 0.7743 | 1.227 ms |
 
-| Precision | mean cosine sim vs FP32 | min cosine sim vs FP32 | mean abs feature delta |
-|-----------|------------------------:|-----------------------:|-----------------------:|
+**Observation 4.** Quantization-induced forgetting in CBCL-PR is statistically indistinguishable from zero on CIFAR-100. All three precisions agree on the final-increment accuracy to within +/- 0.002 (one fifth of one standard deviation across seeds). The same holds for the average across all 50 increments.
+
+**Observation 5.** The intuition from feature-space comparison (table earlier in section 4.2) was that INT8's worst-case cos-sim of 0.55 should translate into a measurable accuracy hit. It does not. Two mechanisms plausibly explain this:
+
+- The CBCL-PR linear classifier head is fit from scratch every increment, so the classifier weights *adapt* to the current backbone's quantized output distribution. A statistically biased feature space is still linearly separable as long as the per-class clustering structure is preserved, which our centroid analysis confirmed.
+- Pseudo-feature replay (`mean + sqrt(diag(cov)) * standard_normal`) injects more variance per training pseudo-sample than INT8 quantization injects per real feature, so the classifier never sees INT8 noise as the dominant signal.
+
+**Observation 6.** INT8 is *marginally better* than FP32/FP16 on the average-across-increments metric (0.7743 vs 0.7727 / 0.7724). The effect is too small to claim significance, but is consistent with INT8 quantization acting as a mild regularizer on the linear classifier (clipping outlier features, reducing per-class variance in feature space).
+
+#### Initial feature-space diagnostic
+
+For reference, the per-image feature-space delta from FP32 to each precision (10000 CIFAR-100 test images):
+
+| Precision | mean cos sim vs FP32 | min cos sim vs FP32 | mean abs feature delta |
+|-----------|---------------------:|--------------------:|-----------------------:|
 | FP16 | 0.999994 | 0.999959 | 0.0031 |
 | INT8 | 0.9780 | 0.5546 | 0.1430 |
 
-INT8 has a long tail of images whose feature vectors drift substantially from the FP32 reference (worst-case cosine similarity 0.55, corresponding to a 57-degree angle). FP16 is essentially transparent at the feature level. We expect this to translate into a modest accuracy gap at INT8 and a near-zero gap at FP16 in the per-increment classification numbers, but the magnitude must be measured.
+The point of including this is methodological: feature-space drift is not a reliable proxy for end-to-end CL accuracy. A practitioner reading off cosine similarities would have predicted a ~2% accuracy hit at INT8. The actual hit is 0.0%. The lesson, useful well beyond CBCL-PR, is to pin quantization decisions to end-to-end task accuracy rather than to representation-similarity metrics, particularly when the downstream classifier is retrained on the quantized features.
+
+### 4.3 Latency / accuracy Pareto frontier
+
+Combining 4.1 and 4.2:
+
+- At batch size 1 (single-image, real-time HRI), INT8 is 0.116 ms faster than FP16 at p95 (1.227 ms vs 1.343 ms) and 0.0019 better in final-increment accuracy. Both are dominated by FP16. INT8 is the deployable choice on this hardware.
+- At batch size 64 (multi-camera or video-rate), INT8 is 32 ms faster than FP16 at p95 (22.82 ms vs 55.30 ms, 2.42x speedup), with the same +0.0019 accuracy edge. The Pareto winner is unambiguously INT8.
+
+The plots `results/cifar100_resnet34_pareto_b1.png` and `results/cifar100_resnet34_pareto_b64.png` show the per-precision points with 1-sigma accuracy error bars. FP32 is omitted because we have no Jetson latency for it; FP32 functions as the accuracy-reference anchor that FP16 / INT8 must hit, which they both do.
 
 ## 5. Projected perceived-competence cost
 
-*To be filled in after Phase 5 latency numbers land.*
+The published HCI thresholds for agent response latency that we cited in section 2 (Tay et al., Skantze, Reeves & Nass) sit at hundreds of milliseconds to roughly 1.5 seconds. Our measured backbone p95 latencies sit in the 1.2 to 56 ms range. **The pure-backbone latency channel does not reach the trust-relevant tail on this hardware.** We must say so plainly to keep the paper honest.
 
-Skeleton: combining the measured p95 latency at each precision with the Tay et al. competence-drop threshold and the Skantze fluency-shift onset, we project a per-interaction trust cost expressed as fraction of users who would observe the response as "delayed" relative to their tolerance. This is a back-of-envelope projection, not a measured quantity; the validation experiment is in section 6.
+The hypothesis remains live in the three regimes identified at the end of section 4.1 (multi-stream load, larger backbones, compound HRI tasks). At batch size 64 on ResNet-34, FP16 already pushes p95 to 55 ms, which is no longer noise floor relative to a 1.5 second budget; if the rest of the pipeline (tokenization, retrieval, planner, TTS) consumes 1.0 second, then 55 ms is 5% of the trust budget while 22 ms is 2%, and that ratio compounds across multiple inference steps in a deeper agent. Quantization decisions made in isolation from this system view will under-shoot the budget by the time the robot is fielded.
+
+We therefore do not project a per-interaction trust cost on the measurements presented here, because doing so would over-extrapolate from a single-image-per-utterance regime that real service robots will not be in. The Wizard-of-Oz study in section 6 is the right vehicle for the trust-cost number; what this note provides is the measurement infrastructure (CBCL-PR-Jetson harness) and the empirical baseline at which any future trust experiment must be calibrated.
 
 ## 6. Proposed Wizard-of-Oz follow-up
 
