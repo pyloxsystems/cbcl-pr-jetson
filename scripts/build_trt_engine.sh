@@ -17,10 +17,20 @@ CALIB_CACHE="${4:-calibration/${NAME}_int8.cache}"
 
 mkdir -p "$OUT_DIR"
 
+# trtexec is shipped at /usr/src/tensorrt/bin/trtexec on JetPack, not in PATH
+TRTEXEC="${TRTEXEC:-/usr/src/tensorrt/bin/trtexec}"
+if ! [ -x "$TRTEXEC" ]; then
+    if command -v trtexec >/dev/null 2>&1; then
+        TRTEXEC="$(command -v trtexec)"
+    else
+        echo "trtexec not found"; exit 1
+    fi
+fi
+
 WORKSPACE_MIB=4096   # 4 GiB workspace fits Orin Nano 8GB comfortably with V2/Frigate stopped
 
 echo "[trt] ${NAME} FP16 build"
-trtexec \
+"$TRTEXEC" \
     --onnx="$ONNX_PATH" \
     --fp16 \
     --memPoolSize=workspace:${WORKSPACE_MIB}M \
@@ -32,7 +42,7 @@ trtexec \
 
 if [ -f "$CALIB_CACHE" ]; then
     echo "[trt] ${NAME} INT8 build (using cache $CALIB_CACHE)"
-    trtexec \
+    "$TRTEXEC" \
         --onnx="$ONNX_PATH" \
         --int8 \
         --calib="$CALIB_CACHE" \

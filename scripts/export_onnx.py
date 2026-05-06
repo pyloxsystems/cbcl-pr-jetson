@@ -45,6 +45,8 @@ def main():
         dynamic_axes={"input": {0: "batch"}, "features": {0: "batch"}},
         opset_version=args.opset,
         do_constant_folding=True,
+        external_data=False,
+        dynamo=True,
     )
     print(f"[export_onnx] arch={args.arch} dim={dim} -> {args.out} ({args.out.stat().st_size/1e6:.1f} MB)")
 
