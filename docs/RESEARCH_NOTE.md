@@ -53,13 +53,47 @@ We measure two accuracy components:
 
 ## 4. Results
 
-*To be filled in after Phase 4 + 5 of CBCL-PR-Jetson complete.*
+### 4.1 Backbone latency on Jetson Orin Nano Super 8 GB
 
-Expected sections:
-- Table 1: per-precision backbone latency (mean, p50, p95, p99) on Jetson Orin Nano.
-- Figure 1: accuracy-vs-class-count curves for FP32, FP16, INT8, with mean over 5 seeds and 1-sigma band.
-- Figure 2: latency / accuracy Pareto plot, one point per (precision, classes seen).
-- Table 2: quantization-induced forgetting delta vs CL-induced forgetting (decomposition).
+Measured with `cuda::Event` timing, 500 iterations after 50 warmup, idle device. Both engines built with `trtexec` (FP16) or polygraphy entropy calibration (INT8) on the same JetPack 6.2 / TRT 10.3.0 stack.
+
+| Engine | Batch | mean ms | p50 ms | p95 ms | p99 ms | imgs/s |
+|--------|------:|--------:|-------:|-------:|-------:|-------:|
+| ResNet-34 FP16 | 1 | 1.340 | 1.340 | 1.343 | 1.351 | 746 |
+| ResNet-34 INT8 | 1 | 1.222 | 1.222 | 1.227 | 1.230 | 818 |
+| ResNet-34 FP16 | 64 | 54.54 | 54.50 | 55.30 | 55.55 | 1173 |
+| ResNet-34 INT8 | 64 | 22.46 | 22.42 | 22.82 | 22.84 | 2849 |
+| ResNet-18 FP16 | 1 | 0.777 | 0.777 | 0.780 | 0.792 | 1287 |
+| ResNet-18 INT8 | 1 | 0.719 | 0.718 | 0.722 | 0.730 | 1392 |
+| ResNet-18 FP16 | 64 | 29.68 | 29.77 | 30.34 | 30.49 | 2156 |
+| ResNet-18 INT8 | 64 | 12.34 | 12.34 | 12.35 | 12.37 | 5188 |
+
+**Observation 1.** At batch size 1 (single-image, real-time HRI), the INT8 latency advantage over FP16 is ~120 microseconds for ResNet-34, ~60 microseconds for ResNet-18. Both precisions are well below the Tay et al. 1000-1500 ms perceived-competence threshold. The pure-backbone latency channel does not, on this hardware, exceed any published HCI tolerance.
+
+**Observation 2.** The INT8 advantage *grows with batch size*: at B=64, ResNet-34 INT8 is 2.43x faster than FP16 (22.46 ms vs 54.54 ms). For service robots running multi-camera perception or video-rate classification where multiple frames arrive simultaneously, this is the regime that matters.
+
+**Observation 3.** End-to-end query latency is dominated by components other than the backbone: PIL preprocessing on a single Jetson core is ~5-10 ms per image, and centroid voting in pure Python over the full set of seen classes scales linearly in cluster count (estimated ~5-50 ms at the upper end of 100 classes with 30 clusters/class). The backbone is in the noise floor of the end-to-end query latency.
+
+**Refined hypothesis (post-measurement).** The latency-induced trust channel is not directly visible at batch=1 single-image inference on this hardware because all precisions land below the HCI threshold. The channel becomes load-bearing in three regimes that the present hardware does not address:
+
+1. *Multi-stream load.* Several cameras feeding one Jetson at video rate force the practitioner to choose batch size >> 1, where INT8 wins materially (>2x) and FP16 may saturate the pipeline.
+2. *Larger backbones.* If CL methods migrate to foundation-model adapters or LLaVA-class encoders (10x to 100x more FLOPs than ResNet-34), the relative speedup at INT8 is the difference between feasible and not.
+3. *Compound HRI tasks.* When inference latency stacks on top of TTS, planner, and motor execution, even sub-100ms vision delays move the perceived response onto the trust-relevant tail of the overall response distribution.
+
+The Wizard-of-Oz study in section 6 should manipulate the *system-level* latency, not the inference latency in isolation, to test the hypothesis under realistic conditions.
+
+### 4.2 Quantization vs class-incremental forgetting
+
+*Pending Phase 4 ablation completion. Three-way comparison FP32 / FP16 / INT8 of CBCL-PR class-incremental accuracy on CIFAR-100, 50 increments of 2 classes, 5 seeds. Backbone is the variable; clustering and linear classifier are identical FP32 NumPy/PyTorch. Expected output: accuracy curve overlay (`results/cifar100_resnet34_ablation.png`) and per-precision summary CSV.*
+
+Initial diagnostic from feature-space comparison (10000 CIFAR-100 test images):
+
+| Precision | mean cosine sim vs FP32 | min cosine sim vs FP32 | mean abs feature delta |
+|-----------|------------------------:|-----------------------:|-----------------------:|
+| FP16 | 0.999994 | 0.999959 | 0.0031 |
+| INT8 | 0.9780 | 0.5546 | 0.1430 |
+
+INT8 has a long tail of images whose feature vectors drift substantially from the FP32 reference (worst-case cosine similarity 0.55, corresponding to a 57-degree angle). FP16 is essentially transparent at the feature level. We expect this to translate into a modest accuracy gap at INT8 and a near-zero gap at FP16 in the per-increment classification numbers, but the magnitude must be measured.
 
 ## 5. Projected perceived-competence cost
 
