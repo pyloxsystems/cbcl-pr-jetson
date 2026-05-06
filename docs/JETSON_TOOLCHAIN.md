@@ -5,11 +5,8 @@ Inventory of the deployment target captured during Phase 1.
 ## Device
 
 - Jetson Orin Nano Super 8 GB
-- Hostname: `***REDACTED***`
-- Tailscale: `***REDACTED***`
-- SSH: `***REDACTED***`
 - Disk: 302 GB free of 915 GB
-- RAM: 7.4 GiB total. At idle with the Pylox V2 + Frigate stack running: 1.9 GiB used, 4.1 GiB available. Phase 3 benchmarks suspend that stack to free 100% of RAM (user-authorized).
+- RAM: 7.4 GiB total, 4.1 GiB available at idle. The latency benchmarks in Phase 5 require a quiet device; suspend any background services that share the GPU before running.
 
 ## OS / JetPack
 
