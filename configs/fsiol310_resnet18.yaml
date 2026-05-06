@@ -1,0 +1,46 @@
+# CBCL-PR config for F-SIOL-310 with ResNet-18 features.
+# F-SIOL-310 = Few-Shot Incremental Object Learning, 310 classes (Ayub 2021,
+# arXiv:2103.12242). Hyperparameters not pinned in upstream; d_best derived
+# empirically in Phase 2; see docs/REPRODUCIBILITY.md.
+
+dataset:
+  name: fsiol310
+  full_classes: 310
+  classes_per_increment: 10
+  data_root: ./data/fsiol310
+  download: false                    # manual download; see scripts/fetch_fsiol310.py
+
+backbone:
+  arch: resnet18
+  weights: imagenet
+  feature_dim: 512
+  preprocessing:
+    resize: 256
+    center_crop: 224
+    mean: [0.485, 0.456, 0.406]
+    std:  [0.229, 0.224, 0.225]
+
+clustering:
+  type: Agglomerative_variant
+  distance_metric: euclidean
+  d_best: null                       # to be tuned in Phase 2
+  get_covariances: true
+  diag_covariances: true
+  centroids_limit: null
+
+replay:
+  k_shot: 5                          # F-SIOL-310 is intrinsically few-shot
+  samples_per_class: 40
+
+classifier:
+  num_epochs: 25
+  batch_size: 64
+  optimizer:
+    name: sgd
+    lr: 0.01
+    momentum: 0.9
+    weight_decay: 5.0e-4
+
+eval:
+  seeds: [17, 42, 1337, 2024, 9999]
+  save_features: true

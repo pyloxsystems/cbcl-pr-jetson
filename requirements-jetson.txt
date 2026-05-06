@@ -1,0 +1,17 @@
+# Jetson side: ONNX -> TRT engine compile, INT8 calibration, runtime benchmarks
+# Target: Jetson Orin Nano Super 8GB, JetPack 6.2 (L4T 36.4.7), TensorRT 10.3.0
+# Python 3.10 (system)
+#
+# torch is installed via NVIDIA's prebuilt JetPack wheels, do NOT pip install
+# tensorrt is preinstalled with JetPack, do NOT pip install
+# pycuda comes from JetPack apt packages
+
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.3
+Pillow>=10.0
+opencv-python-headless>=4.9
+onnx>=1.16
+polygraphy>=0.49
+pyyaml>=6.0
+tqdm>=4.66

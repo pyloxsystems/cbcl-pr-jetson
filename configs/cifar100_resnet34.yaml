@@ -1,0 +1,44 @@
+# CBCL-PR config for CIFAR-100 with ResNet-34 features.
+# Mirrors upstream main_file.py defaults; see docs/AUDIT.md section 5.
+
+dataset:
+  name: cifar100
+  full_classes: 100
+  classes_per_increment: 2          # -> 50 increments
+  data_root: ./data
+  download: true
+
+backbone:
+  arch: resnet34
+  weights: imagenet
+  feature_dim: 512
+  preprocessing:
+    resize: 256
+    center_crop: 224
+    mean: [0.485, 0.456, 0.406]
+    std:  [0.229, 0.224, 0.225]
+
+clustering:
+  type: Agglomerative_variant
+  distance_metric: euclidean
+  d_best: 17.0
+  get_covariances: true
+  diag_covariances: true
+  centroids_limit: null
+
+replay:
+  k_shot: null                       # null = full-data CL; set 5 or 10 for FSIL
+  samples_per_class: 40              # only used in few-shot path
+
+classifier:
+  num_epochs: 25
+  batch_size: 64
+  optimizer:
+    name: sgd
+    lr: 0.01
+    momentum: 0.9
+    weight_decay: 5.0e-4
+
+eval:
+  seeds: [17, 42, 1337, 2024, 9999]  # 5-seed mean / std
+  save_features: true                # cache feature vectors to disk

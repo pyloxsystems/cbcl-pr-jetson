@@ -1,0 +1,16 @@
+# Spark side: FP32 baseline + ablation training + ONNX export
+# Target: DGX Spark, NVIDIA GB10 Blackwell, 128 GB unified memory
+# Python 3.10+
+
+torch>=2.3
+torchvision>=0.18
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.3
+pandas>=2.0
+matplotlib>=3.7
+tqdm>=4.66
+Pillow>=10.0
+opencv-python-headless>=4.9
+onnx>=1.16
+pyyaml>=6.0

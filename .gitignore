@@ -1,0 +1,46 @@
+# Datasets and caches
+data/
+features/
+calibration/cache/
+*.pkl
+*.pickle
+*.data
+
+# TensorRT engines
+*.engine
+*.plan
+*.trt
+
+# ONNX exports
+*.onnx
+!tests/fixtures/*.onnx
+
+# Model weights
+*.pt
+*.pth
+*.bin
+
+# Results: keep CSVs and PNGs in git, exclude scratch
+results/scratch/
+results/raw/
+*.log
+*.tmp
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
