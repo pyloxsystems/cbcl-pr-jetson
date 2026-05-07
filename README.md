@@ -46,6 +46,30 @@ docs/            AUDIT.md, REPRODUCIBILITY.md, RESEARCH_NOTE.md
 Target: a graduate student with one Jetson Orin Nano can reproduce all benchmark
 numbers in under one hour. See `docs/REPRODUCIBILITY.md` (added in Phase 5).
 
+## Headline result (CIFAR-100, ResNet-34 backbone, 5 seeds per precision)
+
+| Precision | Final-increment acc | Backbone p95 (B=1) | Backbone p95 (B=64) |
+|-----------|--------------------:|-------------------:|--------------------:|
+| FP32 (Spark accuracy reference) | 0.6700 +/- 0.0014 | Jetson FP32 engine compile pending | Jetson FP32 engine compile pending |
+| FP16 (Jetson TRT 10.3) | 0.6704 +/- 0.0013 | 1.343 ms | 55.30 ms |
+| INT8 (Jetson TRT 10.3) | 0.6719 +/- 0.0007 | 1.227 ms | 22.82 ms |
+
+All three precisions agree within statistical noise on both final-increment
+accuracy AND the full per-increment forgetting trajectory across all 50
+class-incremental updates. INT8 quantization on a prototype-based CL backbone
+is therefore a free deployment win: ~2.4x throughput on Jetson Orin Nano with
+no measurable accuracy or forgetting-dynamics degradation.
+
+Charts:
+
+- `results/cifar100_resnet34_pareto_b64.png` - latency vs accuracy at batch 64
+- `results/cifar100_resnet34_pareto_b1.png` - latency vs accuracy at batch 1
+- `results/cifar100_resnet34_forgetting_curves.png` - per-increment accuracy across all 50 increments
+
+See `docs/RESEARCH_NOTE.md` for the full position paper and the proposed
+Wizard-of-Oz follow-up tying this to perceived-competence latency thresholds
+in human-robot interaction.
+
 ## License
 
 [PolyForm Noncommercial 1.0.0](LICENSE). The upstream CBCL-PR code retains its
