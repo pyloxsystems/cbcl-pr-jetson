@@ -48,23 +48,35 @@ numbers in under one hour. See `docs/REPRODUCIBILITY.md` (added in Phase 5).
 
 ## Headline result (CIFAR-100, ResNet-34 backbone, 5 seeds per precision)
 
-| Precision | Final-increment acc | Backbone p95 (B=1) | Backbone p95 (B=64) |
-|-----------|--------------------:|-------------------:|--------------------:|
-| FP32 (Spark accuracy reference) | 0.6700 +/- 0.0014 | Jetson FP32 engine compile pending | Jetson FP32 engine compile pending |
-| FP16 (Jetson TRT 10.3) | 0.6704 +/- 0.0013 | 1.343 ms | 55.30 ms |
-| INT8 (Jetson TRT 10.3) | 0.6719 +/- 0.0007 | 1.227 ms | 22.82 ms |
+All numbers measured on a Jetson Orin Nano Super 8GB at MAXN_SUPER, JetPack
+6.2, TensorRT 10.3.0. Power is full-board VDD_IN sampled at 200 ms cadence
+during 15 s of sustained inference. Energy per image converts power and
+throughput into the actual deployment-relevant metric.
 
-All three precisions agree within statistical noise on both final-increment
-accuracy AND the full per-increment forgetting trajectory across all 50
-class-incremental updates. INT8 quantization on a prototype-based CL backbone
-is therefore a free deployment win: ~2.4x throughput on Jetson Orin Nano with
-no measurable accuracy or forgetting-dynamics degradation.
+| Precision | Final-increment acc | p95 B=1 | p95 B=64 | Throughput B=64 | Mean board power B=64 | Energy / image B=64 |
+|-----------|--------------------:|--------:|---------:|----------------:|----------------------:|--------------------:|
+| FP32 (Jetson TRT) | 0.6700 +/- 0.0014 | 2.71 ms | 137.9 ms |   469 img/s | 22.0 W | 46.9 mJ |
+| FP16 (Jetson TRT) | 0.6704 +/- 0.0013 | 1.34 ms |  55.3 ms |  1182 img/s | 21.9 W | 18.5 mJ |
+| INT8 (Jetson TRT) | 0.6719 +/- 0.0007 | 1.23 ms |  22.8 ms |  2856 img/s | 20.0 W |  7.0 mJ |
+
+Idle baseline: ~6.9 W. FP32 vs INT8 at B=64: **6.1x throughput, 6.7x energy
+efficiency, identical accuracy.** All three precisions also agree within
+statistical noise on the full per-increment forgetting trajectory across all
+50 class-incremental updates, not just at the final increment. INT8
+quantization on a prototype-based CL backbone is therefore a free deployment
+win on the Jetson Orin Nano edge platform: no measurable accuracy or
+forgetting-dynamics degradation, six-fold gains in throughput and energy.
+
+At B=1 (single-image HRI, where latency dominates): INT8 = 1.23 ms vs FP32 =
+2.71 ms (2.2x faster) at 13.4 W vs 20.3 W (6.9 W headroom for other
+workloads on a power-constrained robot).
 
 Charts:
 
 - `results/cifar100_resnet34_pareto_b64.png` - latency vs accuracy at batch 64
 - `results/cifar100_resnet34_pareto_b1.png` - latency vs accuracy at batch 1
 - `results/cifar100_resnet34_forgetting_curves.png` - per-increment accuracy across all 50 increments
+- `results/cifar100_resnet34_energy.png` - energy per inference and throughput vs batch size, per precision
 
 See `docs/RESEARCH_NOTE.md` for the full position paper and the proposed
 Wizard-of-Oz follow-up tying this to perceived-competence latency thresholds

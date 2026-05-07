@@ -105,6 +105,10 @@ Three-way comparison of CBCL-PR class-incremental accuracy on CIFAR-100 (50 incr
 
 ![CBCL-PR forgetting curves across all 50 increments, FP32 / FP16 / INT8](../results/cifar100_resnet34_forgetting_curves.png)
 
+**Observation 8 (energy).** Latency is the headline metric for HRI but it is not the metric that actually constrains a battery-powered robot in the field. Energy per inference is. Sampling Jetson Orin Nano Super VDD_IN at 200 ms cadence during 15 s of sustained inference (MAXN_SUPER, idle baseline ~6.9 W) gives, at batch size 64: FP32 = 22.0 W mean board power and 46.9 mJ per image, FP16 = 21.9 W and 18.5 mJ per image, INT8 = 20.0 W and 7.0 mJ per image. INT8 delivers **6.7x energy efficiency over FP32 on identical accuracy**. Mean board power is roughly the same across precisions because the platform clamps at its TDP envelope; the win therefore arrives via throughput. At batch size 1 (single-image HRI, where energy per inference is dominated by static draw and the platform is throughput-starved), INT8 still cuts board power to 13.4 W (vs FP32 20.3 W), recovering 6.9 W of headroom for a robot's other concurrent workloads (planner, motor controllers, sensor fusion). On a fixed battery, INT8 buys multiplicative deployment time across both axes simultaneously.
+
+![Energy per inference and throughput vs batch size, FP32 / FP16 / INT8](../results/cifar100_resnet34_energy.png)
+
 This is a stronger statement than Observation 4 alone. A reviewer might accept that final accuracy is preserved while still suspecting quantization changes intermediate task performance (e.g., faster forgetting in the middle increments, faster recovery after replay). The full per-increment plot rules that out: every checkpoint along the 50-increment trajectory is statistically equivalent across precisions. For deployment, this means INT8 is not just a final-accuracy-preserving optimization but a faithful trajectory reproduction of the FP32 baseline. The same checkpointed model can be redeployed at any precision without changing user-facing learning behavior.
 
 #### Initial feature-space diagnostic
@@ -122,10 +126,10 @@ The point of including this is methodological: feature-space drift is not a reli
 
 Combining 4.1 and 4.2:
 
-- At batch size 1 (single-image, real-time HRI), INT8 is 0.116 ms faster than FP16 at p95 (1.227 ms vs 1.343 ms) and 0.0019 better in final-increment accuracy. Both are dominated by FP16. INT8 is the deployable choice on this hardware.
-- At batch size 64 (multi-camera or video-rate), INT8 is 32 ms faster than FP16 at p95 (22.82 ms vs 55.30 ms, 2.42x speedup), with the same +0.0019 accuracy edge. The Pareto winner is unambiguously INT8.
+- At batch size 1 (single-image, real-time HRI), the precision sweep on Jetson Orin Nano Super gives FP32 p95 = 2.71 ms, FP16 p95 = 1.34 ms, INT8 p95 = 1.23 ms. INT8 is 0.116 ms faster than FP16 (and 1.48 ms faster than FP32, a 2.2x speedup) with +0.0019 accuracy. INT8 is the deployable choice on this hardware.
+- At batch size 64 (multi-camera or video-rate), FP32 p95 = 137.9 ms, FP16 p95 = 55.3 ms, INT8 p95 = 22.8 ms. INT8 is 6.05x faster than FP32 and 2.42x faster than FP16, again with the +0.0019 accuracy edge. The Pareto winner is unambiguously INT8.
 
-The plots `results/cifar100_resnet34_pareto_b1.png` and `results/cifar100_resnet34_pareto_b64.png` show the per-precision points with 1-sigma accuracy error bars. FP32 is omitted because we have no Jetson latency for it; FP32 functions as the accuracy-reference anchor that FP16 / INT8 must hit, which they both do.
+The plots `results/cifar100_resnet34_pareto_b1.png` and `results/cifar100_resnet34_pareto_b64.png` show all three per-precision points with 1-sigma accuracy error bars. The full three-precision sweep on Jetson confirms what Observation 4 already showed in accuracy space: the FP32 reference is reached by both FP16 and INT8 within statistical noise, and the deployment choice reduces to throughput, latency, and energy.
 
 ## 5. Projected perceived-competence cost
 

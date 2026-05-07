@@ -1,0 +1,4 @@
+engine,batch_size,duration_s,iters,throughput_img_per_s,mean_power_mW,p95_power_mW,peak_power_mW,idle_power_mW,dynamic_power_mW,energy_per_img_mJ,n_samples
+resnet34_int8.engine,1,15.047,12800,850.7,13427.4,13583.0,13623.0,6918.7,6508.7,15.784,72
+resnet34_int8.engine,32,15.148,1300,2746.3,19641.0,19943.0,19982.0,6918.7,12722.2,7.152,72
+resnet34_int8.engine,64,15.686,700,2856.1,20025.5,20339.0,20378.0,6918.7,13106.7,7.011,75
