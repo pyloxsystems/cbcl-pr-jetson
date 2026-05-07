@@ -126,7 +126,8 @@ def main():
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    fig, ax = plt.subplots(figsize=(7, 5))
+    fig, ax = plt.subplots(figsize=(7.5, 5))
+    plotted_any_point = False
     for r in rows:
         if np.isnan(r["p95_ms"]):
             continue
@@ -136,10 +137,27 @@ def main():
             yerr=r["final_acc_std"], fmt="o", color=c, markersize=10,
             capsize=4, label=f"{r['label']}  acc={r['final_acc_mean']:.3f}  p95={r['p95_ms']:.2f}ms",
         )
+        plotted_any_point = True
+
+    # FP32 accuracy reference line if FP32 has accuracy data but no Jetson latency.
+    fp32_row = next((r for r in rows if r["label"] == "fp32"), None)
+    if fp32_row and np.isnan(fp32_row["p95_ms"]) and plotted_any_point:
+        c = _COLORS["fp32"]
+        ax.axhline(
+            fp32_row["final_acc_mean"], color=c, linestyle="--", linewidth=1.2, alpha=0.7,
+            label=f"fp32 (Spark ref)  acc={fp32_row['final_acc_mean']:.3f}  Jetson lat: pending",
+        )
+        # Shaded band for FP32 std
+        ax.axhspan(
+            fp32_row["final_acc_mean"] - fp32_row["final_acc_std"],
+            fp32_row["final_acc_mean"] + fp32_row["final_acc_std"],
+            color=c, alpha=0.08,
+        )
+
     ax.set_xlabel(f"backbone p95 latency at B={args.batch_size} (ms)")
     ax.set_ylabel("final-increment accuracy (mean over seeds)")
     ax.grid(True, alpha=0.3)
-    ax.legend(loc="lower right")
+    ax.legend(loc="lower right", fontsize=9)
     ax.set_title(args.title or f"CBCL-PR Pareto: latency vs accuracy (B={args.batch_size})")
     fig.tight_layout()
     args.out.parent.mkdir(parents=True, exist_ok=True)

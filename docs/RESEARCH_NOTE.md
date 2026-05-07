@@ -101,6 +101,12 @@ Three-way comparison of CBCL-PR class-incremental accuracy on CIFAR-100 (50 incr
 
 **Observation 6.** INT8 is *marginally better* than FP32/FP16 on the average-across-increments metric (0.7743 vs 0.7727 / 0.7724). The effect is too small to claim significance, but is consistent with INT8 quantization acting as a mild regularizer on the linear classifier (clipping outlier features, reducing per-class variance in feature space).
 
+**Observation 7.** The forgetting *dynamics* are also indistinguishable. Plotting per-increment accuracy (mean over 5 seeds, std shaded) for FP32, FP16, and INT8 across all 50 increments shows the three curves overlap completely from increment 0 (98% accuracy on 2 classes) to increment 49 (67% accuracy on 100 classes). The catastrophic-forgetting decay rate is identical under all three precisions; quantization is not just preserving final accuracy, it is preserving the entire learning trajectory.
+
+![CBCL-PR forgetting curves across all 50 increments, FP32 / FP16 / INT8](../results/cifar100_resnet34_forgetting_curves.png)
+
+This is a stronger statement than Observation 4 alone. A reviewer might accept that final accuracy is preserved while still suspecting quantization changes intermediate task performance (e.g., faster forgetting in the middle increments, faster recovery after replay). The full per-increment plot rules that out: every checkpoint along the 50-increment trajectory is statistically equivalent across precisions. For deployment, this means INT8 is not just a final-accuracy-preserving optimization but a faithful trajectory reproduction of the FP32 baseline. The same checkpointed model can be redeployed at any precision without changing user-facing learning behavior.
+
 #### Initial feature-space diagnostic
 
 For reference, the per-image feature-space delta from FP32 to each precision (10000 CIFAR-100 test images):
