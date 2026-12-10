@@ -13,10 +13,7 @@ benchmarks.
 
 ## Status
 
-Phase 1 complete: upstream audit and project scaffolding (see
-[`docs/AUDIT.md`](docs/AUDIT.md)).
-
-Phases 2 through 7 in progress.
+The CIFAR-100 ResNet-34 experiments (accuracy, latency, power, ablation) are complete and committed under `results/` and `benchmarks/`. The upstream audit is in [`docs/AUDIT.md`](docs/AUDIT.md). The F-SIOL-310 config (`configs/fsiol310_resnet18.yaml`) has no results yet, and `docs/REPRODUCIBILITY.md` has not been written.
 
 ## Hardware
 
@@ -34,24 +31,17 @@ upstream/        Untouched clone of github.com/aliayub7/CBCL-PR for reference
 src/             Modern reimplementation
 scripts/         Feature extraction, ONNX export, engine build, benchmark drivers
 configs/         YAML configs per dataset / per quantization mode
-calibration/     INT8 calibration data and scripts
 benchmarks/      Latency harness output
 results/         CSVs and plots checked into git
 tests/           Numerical-equivalence and smoke tests
-docs/            AUDIT.md, REPRODUCIBILITY.md, RESEARCH_NOTE.md
+docs/            AUDIT.md, DATASETS.md, JETSON_TOOLCHAIN.md, RESEARCH_NOTE.md
 ```
-
-## Reproducibility
-
-Target: a graduate student with one Jetson Orin Nano can reproduce all benchmark
-numbers in under one hour. See `docs/REPRODUCIBILITY.md` (added in Phase 5).
 
 ## Headline result (CIFAR-100, ResNet-34 backbone, 5 seeds per precision)
 
 All numbers measured on a Jetson Orin Nano Super 8GB at MAXN_SUPER, JetPack
 6.2, TensorRT 10.3.0. Power is full-board VDD_IN sampled at 200 ms cadence
-during 15 s of sustained inference. Energy per image converts power and
-throughput into the actual deployment-relevant metric.
+during 15 s of sustained inference. Energy per image is mean board power divided by throughput.
 
 | Precision | Final-increment acc | p95 B=1 | p95 B=64 | Throughput B=64 | Mean board power B=64 | Energy / image B=64 |
 |-----------|--------------------:|--------:|---------:|----------------:|----------------------:|--------------------:|
@@ -59,13 +49,7 @@ throughput into the actual deployment-relevant metric.
 | FP16 (Jetson TRT) | 0.6704 +/- 0.0013 | 1.34 ms |  55.3 ms |  1182 img/s | 21.9 W | 18.5 mJ |
 | INT8 (Jetson TRT) | 0.6719 +/- 0.0007 | 1.23 ms |  22.8 ms |  2856 img/s | 20.0 W |  7.0 mJ |
 
-Idle baseline: ~6.9 W. FP32 vs INT8 at B=64: **6.1x throughput, 6.7x energy
-efficiency, identical accuracy.** All three precisions also agree within
-statistical noise on the full per-increment forgetting trajectory across all
-50 class-incremental updates, not just at the final increment. INT8
-quantization on a prototype-based CL backbone is therefore a free deployment
-win on the Jetson Orin Nano edge platform: no measurable accuracy or
-forgetting-dynamics degradation, six-fold gains in throughput and energy.
+Idle baseline: about 6.9 W. FP32 versus INT8 at B=64: 6.1x throughput and 6.7x lower energy per image, with final-increment accuracy of 0.6700 versus 0.6719 (standard deviations 0.0014 and 0.0007 over 5 seeds). All three precisions also agree within seed noise on the per-increment accuracy across all 50 class-incremental updates (`results/cifar100_resnet34_ablation_summary.csv`). On this backbone and dataset, INT8 quantization costs no measurable accuracy.
 
 At B=1 (single-image HRI, where latency dominates): INT8 = 1.23 ms vs FP32 =
 2.71 ms (2.2x faster) at 13.4 W vs 20.3 W (6.9 W headroom for other
@@ -78,9 +62,7 @@ Charts:
 - `results/cifar100_resnet34_forgetting_curves.png` - per-increment accuracy across all 50 increments
 - `results/cifar100_resnet34_energy.png` - energy per inference and throughput vs batch size, per precision
 
-See `docs/RESEARCH_NOTE.md` for the full position paper and the proposed
-Wizard-of-Oz follow-up tying this to perceived-competence latency thresholds
-in human-robot interaction.
+`docs/RESEARCH_NOTE.md` is a position paper on latency as a trust channel in human-robot interaction, with a proposed Wizard-of-Oz follow-up. The follow-up has not been run.
 
 ## License
 
